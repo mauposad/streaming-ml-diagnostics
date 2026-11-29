@@ -119,7 +119,3 @@ Synthetic inference could detect additional runtime failures, but would add CPU 
 | Restore the correct MODEL_PATH and recreate the scorer | Accepted: the trained artifact already existed; the effective deployment path was wrong | Inspected environment, file listing, and logs; the same request recovered from 503 to 200 |
 | Add a separate readiness endpoint and use it for Docker health | Accepted with scope limited to model/scaler loading; retained a real scoring request as a functional test | Tested normal operation and the identical injected fault; false green changed to unhealthy |
 
-## Oral explanation — English
-
-I was responsible for B2, where the scorer looked healthy but could not provide predictions. I established a working baseline and reproduced the failure using the supplied Compose override. Logs, configuration, and container files showed an incorrect model path. I restored the correct configuration, then added a readiness endpoint checking the model and scaler and updated Docker to use it. Repeating the same failure produced readiness 503 and Docker unhealthy, while restoring the configuration recovered scoring. This improves detection of missing model dependencies; it does not prove model accuracy or automatically block traffic.
-
