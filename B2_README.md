@@ -123,17 +123,13 @@ Synthetic inference could detect additional runtime failures, but would add CPU 
 
 I was responsible for B2, where the scorer looked healthy but could not provide predictions. I established a working baseline and reproduced the failure using the supplied Compose override. Logs, configuration, and container files showed an incorrect model path. I restored the correct configuration, then added a readiness endpoint checking the model and scaler and updated Docker to use it. Repeating the same failure produced readiness 503 and Docker unhealthy, while restoring the configuration recovered scoring. This improves detection of missing model dependencies; it does not prove model accuracy or automatically block traffic.
 
-## 口头解释 — 中文
-
-我负责 B2：评分服务看起来健康，却无法提供预测。我先验证正常基线，再用老师提供的 Compose 覆盖配置复现故障。日志、配置和容器文件共同表明模型路径错误。我恢复正确配置，然后新增检查模型和标准化器是否加载的 readiness 接口，并让 Docker 使用它。再次注入相同故障后，readiness 返回 503，Docker 显示 unhealthy；恢复配置后预测成功。这个改动改善了模型依赖缺失的检测，但不能证明模型准确，也不会自动阻断流量。
-
-## Q&A reminders / 答辩要点
+## Q&A reminders
 
 | Question | Answer |
 |---|---|
-| Why not retrain? / 为什么不重新训练？ | The artifact existed and worked after the path correction. 模型已存在，修正路径后就恢复预测。 |
-| Why separate health and readiness? / 为什么分开？ | HTTP responsiveness and loaded model dependencies are different conditions. HTTP 能响应与模型依赖已加载是不同状态。 |
-| Would a restart fix the broken configuration? / 只重启够吗？ | An unchanged wrong path fails again; apply the corrected configuration and recreate. 错误路径不变就会重复失败。 |
-| Does ready prove correct predictions? / ready 能证明预测正确吗？ | No; it checks loaded dependencies. Functional inference and quality need separate checks. 它只检查依赖加载，功能与质量需要分别验证。 |
-| Does unhealthy automatically stop traffic? / 会自动阻断请求吗？ | No; this setup exposes the failure without automatic routing or restart. 当前配置只暴露故障，不自动切流或重启。 |
+| Why not retrain? | The artifact existed and worked after the path correction. |
+| Why separate health and readiness? | HTTP responsiveness and loaded model dependencies are different conditions. |
+| Would a restart fix the broken configuration? | An unchanged wrong path fails again; apply the corrected configuration and recreate. |
+| Does ready prove correct predictions? | No; it checks loaded dependencies. Functional inference and quality need separate checks. |
+| Does unhealthy automatically stop traffic? | No; this setup exposes the failure without automatic routing or restart. |
 
