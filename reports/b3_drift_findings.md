@@ -139,3 +139,84 @@ The original current file remains available for audit and rollback. Use the
 corrected file only after the repair checks pass. Reject the repair if a future
 batch has a different row count, a different affected feature, or a ratio other
 than 4.
+
+## Recreate the results
+
+Run all commands from the repository root.
+
+### 1. Run the original drift report
+
+```bash
+python monitoring/drift_report.py \
+  --reference data/challenges/b3_reference_features.csv \
+  --current data/challenges/b3_current_features.csv \
+  --out reports/drift_report.html
+```
+
+Expected result: `spread_normalized` shows `exact_match=False` and
+`median_current/reference=4`. The other three features show a match and a ratio
+of `1`.
+
+### 2. Run the repair
+
+```bash
+python monitoring/repair_b3_features.py \
+  --reference data/challenges/b3_reference_features.csv \
+  --current data/challenges/b3_current_features.csv \
+  --output data/challenges/b3_current_features_corrected.csv
+```
+
+Expected result:
+
+```text
+[repair_b3] repaired spread_normalized in 653 rows
+```
+
+### 3. Validate corrected features
+
+```bash
+python monitoring/drift_report.py \
+  --reference data/challenges/b3_reference_features.csv \
+  --current data/challenges/b3_current_features_corrected.csv \
+  --out reports/b3_corrected_drift_report.html
+```
+
+Expected result: all four features show `exact_match=True` and a median ratio
+of `1`.
+
+### 4. Run the repair test
+
+```bash
+pytest -q monitoring/test_repair_b3_features.py
+```
+
+Expected result: `1 passed`.
+
+### 5. Validate model impact
+
+The model artifact must exist at `models/artifacts/model.pkl`.
+
+```bash
+python - <<'PY'
+import pickle
+import numpy as np
+import pandas as pd
+
+bundle = pickle.load(open("models/artifacts/model.pkl", "rb"))
+cols = bundle["features"]
+
+def score(path):
+    data = pd.read_csv(path)
+    x = bundle["scaler"].transform(data[cols])
+    return bundle["model"].predict_proba(x)[:, 1]
+
+current = score("data/challenges/b3_current_features.csv")
+corrected = score("data/challenges/b3_current_features_corrected.csv")
+print("mean score change:", float(np.mean(corrected - current)))
+print("changed threshold decisions:", int(np.sum((current >= .5) != (corrected >= .5))))
+PY
+```
+
+Expected results are a positive mean score change of about `0.0177938` and
+`11` changed threshold decisions. Keep the original current file and reports as
+audit evidence.
