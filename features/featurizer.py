@@ -11,6 +11,7 @@ import them directly and guarantee replay == live processing.
 import argparse
 import json
 import os
+import time
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
@@ -101,9 +102,18 @@ class TradeIntensityWindow:
 
 
 def run_featurizer(broker, topic_in, topic_out, max_messages=None,
-                    parquet_path="data/processed/features.parquet", flush_every=25):
+                    parquet_path="data/processed/features.parquet", flush_every=25,
+                    write_mode="rewrite", parts_dir="data/processed/features_parts",
+                    timing_csv=None):
     """Live mode: consume ticks.raw, produce ticks.features, and periodically
-    append the same rows to a Parquet file (used by training + drift report)."""
+    append the same rows to a Parquet file (used by training + drift report).
+
+    [B1] write_mode:
+      "rewrite" (original starter-kit behavior): every flush re-reads the whole
+                parquet file, concatenates the new rows, and rewrites the file.
+      "append"  (B1 change): every flush writes only the new rows as a small
+                part file in parts_dir; existing data is never re-read.
+    [B1] timing_csv: if set, log one row per flush (diagnostic only)."""
     from quixstreams import Application
 
     app = Application(
@@ -118,6 +128,33 @@ def run_featurizer(broker, topic_in, topic_out, max_messages=None,
     buffer = []
     os.makedirs(os.path.dirname(parquet_path), exist_ok=True)
 
+    # [B1] diagnostic per-flush timing
+    timing_f = None
+    if timing_csv:
+        os.makedirs(os.path.dirname(timing_csv) or ".", exist_ok=True)
+        timing_f = open(timing_csv, "w", buffering=1)
+        timing_f.write("wall_time,batch,rows_processed,total_rows,write_ms,batch_ms\n")
+    total_rows = _existing_rows(parquet_path)
+    batch_idx = 0
+    run_id = int(time.time())
+    batch_start = time.perf_counter()
+
+    def flush(rows):
+        nonlocal total_rows, batch_idx, batch_start
+        t0 = time.perf_counter()
+        if write_mode == "append":
+            _write_part(rows, parts_dir, run_id, batch_idx)
+            total_rows += len(rows)
+        else:
+            total_rows = _append_parquet(rows, parquet_path)
+        t1 = time.perf_counter()
+        if timing_f:
+            timing_f.write(f"{time.time():.3f},{batch_idx},{processed},{total_rows},"
+                           f"{(t1 - t0) * 1000:.2f},{(t1 - batch_start) * 1000:.2f}\n")
+        batch_idx += 1
+        batch_start = t1
+
+    print(f"[featurizer] write_mode={write_mode}, existing rows in {parquet_path}: {total_rows}")
     with app.get_consumer() as consumer:
         consumer.subscribe([topic_in])
         print(f"[featurizer] listening on {topic_in} -> {topic_out}")
@@ -147,7 +184,7 @@ def run_featurizer(broker, topic_in, topic_out, max_messages=None,
             processed += 1
 
             if len(buffer) >= flush_every:
-                _append_parquet(buffer, parquet_path)
+                flush(buffer)
                 print(f"[featurizer] produced {processed} feature rows (flushed {len(buffer)} to parquet)")
                 buffer = []
 
@@ -158,7 +195,7 @@ def run_featurizer(broker, topic_in, topic_out, max_messages=None,
 
             if max_messages and processed >= max_messages:
                 if buffer:
-                    _append_parquet(buffer, parquet_path)
+                    flush(buffer)
                 print(f"[featurizer] reached max_messages={max_messages}, exiting")
                 break
 
@@ -169,6 +206,23 @@ def _append_parquet(rows, path):
         existing = pd.read_parquet(path)
         new_df = pd.concat([existing, new_df], ignore_index=True)
     new_df.to_parquet(path, engine="pyarrow", index=False)
+    return len(new_df)  # [B1] returned for timing log only
+
+
+def _write_part(rows, parts_dir, run_id, batch_idx):
+    """[B1] append mode: write only the new rows as their own small file."""
+    os.makedirs(parts_dir, exist_ok=True)
+    pd.DataFrame(rows).to_parquet(
+        os.path.join(parts_dir, f"part-{run_id}-{batch_idx:06d}.parquet"),
+        engine="pyarrow", index=False)
+
+
+def _existing_rows(path):
+    """[B1] row count of an existing parquet file from its metadata (cheap)."""
+    if not os.path.exists(path):
+        return 0
+    import pyarrow.parquet as pq
+    return pq.ParquetFile(path).metadata.num_rows
 
 
 if __name__ == "__main__":
@@ -178,5 +232,11 @@ if __name__ == "__main__":
     parser.add_argument("--topic_out", default="ticks.features")
     parser.add_argument("--max_messages", type=int, default=None,
                          help="Optional: exit after N messages (handy for smoke tests / grading)")
+    # [B1] options; defaults reproduce the original starter-kit behavior
+    parser.add_argument("--write_mode", choices=["rewrite", "append"], default="rewrite",
+                         help="rewrite = original (re-read + rewrite whole file); append = B1 change")
+    parser.add_argument("--timing_csv", default=None,
+                         help="Optional: log per-flush write time to this CSV (diagnostic)")
     args = parser.parse_args()
-    run_featurizer(args.broker, args.topic_in, args.topic_out, args.max_messages)
+    run_featurizer(args.broker, args.topic_in, args.topic_out, args.max_messages,
+                   write_mode=args.write_mode, timing_csv=args.timing_csv)

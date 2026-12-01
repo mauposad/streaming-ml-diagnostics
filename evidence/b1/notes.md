@@ -40,3 +40,46 @@ Branch: b1-throughput
 - Asked instructor in checkpoint whether calibrating a higher rate is the intended approach.
 - Test whether per-batch parquet cost grows with file size (per-batch timing).
 - Start sampler BEFORE featurizer in drain runs (Run 2 sampler started too late).
+
+---
+# Phase 2 (2026-11-29): reproduce backlog + test write time vs lag (instructor feedback)
+
+Instructor feedback on checkpoint: "For B1, test whether write time grows alongside lag."
+
+## Design
+- Initial condition: features.parquet pre-seeded with a fixed 400,000 rows (scripts/make_b1_seed.py,
+  deterministic; reference features repeated with shifted timestamps) to emulate a featurizer that has
+  been running for a while (the original code keeps appending to the same file). Same seed for before/after.
+- Rate: documented --rate 500 (actual ≈400 msg/s, replay real 39.3s / 39.1s). Sampling every 2s.
+- One script runs every trial identically: scripts/run_b1_trial.sh (down -v, copy seed, sampler, featurizer, replay, wait drain).
+- Only difference between before/after: featurizer --write_mode rewrite (original) vs append (change).
+- Diagnostic instrumentation: featurizer --timing_csv logs per-flush write_ms / batch_ms / total_rows.
+
+## Offline benchmark (scripts/bench_parquet_write.py -> bench_parquet_write.csv), same Mac
+- rewrite (re-read + rewrite whole file) per flush: 13k rows 4.6 ms | 200k 47 ms | 400k 97 ms | 800k 188 ms | 1.6M 424 ms | 3.2M 826 ms (≈ linear, ~0.25 ms per 1k rows)
+- append-only (write 25 new rows): 0.5–0.7 ms at every size
+- Time budget per 25-row batch at ~400 msg/s ≈ 62 ms -> original write exceeds budget beyond ~260k rows
+- Explains Run 1: starting from an empty file, write ≈ 5 ms << 62 ms, so no backlog.
+
+## Live trials (seed 400k, rate 500)
+| | before (rewrite) | after (append) |
+|---|---|---|
+| median write per flush | 94.7 ms (p90 107) | 3.2 ms (p90 4.8) |
+| write share of batch time | 99.6% | 4.5% (rest is waiting for arrivals) |
+| featurizer throughput | 250 feature rows/s (≈300 raw msg/s), below arrival | 355 rows/s = arrival rate (keeps up) |
+| LAG trend during replay (linear fit) | +99 msg/s (growing) | ≈0 msg/s (bounded) |
+| max LAG | 4,747 | 1,637 (sawtooth from ~5s auto-commit) |
+| LAG = 0 after LOG-END reached 15,640 | 16 s later | immediately (next sample) |
+- Prediction from benchmark: capacity ≈ 25 rows / ~0.1 s ≈ 250 rows/s ≈ 300 raw/s vs 400 arrival -> lag +~100 msg/s. Observed +99 msg/s.
+- Within a 40s run the file grows only 400k -> 413k (+3%), so per-flush write time stays ~flat (≈94–99 ms by quarter).
+  Write time is set by file size; growth over time is shown by the benchmark across sizes, not within one short run.
+- Figures: figs/b1_lag_before_after.png, figs/b1_write_time_vs_file_size.png, figs/b1_per_flush_write_time.png
+- Raw: lag_*_seed400k.csv, batches_*_seed400k.csv, featurizer_*_seed400k.log, replay_*_seed400k.log
+
+## Tradeoffs / limitations of append mode
+- Many small part files (520 per run) in data/processed/features_parts/; readers (train_baseline.py, drift report)
+  must read the seed file + the parts directory; needs periodic compaction.
+- Parts and the seed file are separate; no single file to inspect.
+- Seed is synthetic (repeated reference rows), one machine (Apple Silicon Mac); single trial per condition.
+- Poll is still one message at a time; not the bottleneck at this rate, but would matter at higher rates.
+- Horizontal scaling not attempted: single BTC-USD stream with stateful features (previous midprice, 60s window).
