@@ -12,6 +12,7 @@ import argparse
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from evidently import Report
 from evidently.presets import DataDriftPreset, DataSummaryPreset
@@ -61,6 +62,18 @@ def main(reference_path: str, current_path: str, out_path: str) -> None:
     print(f"[drift_report] reference rows={len(reference)}, current rows={len(current)}")
     print(f"[drift_report] reference={reference_path}")
     print(f"[drift_report] current={current_path}")
+    print("[drift_report] feature comparison:")
+    for column in FEATURE_COLUMNS:
+        ref_values = reference[column]
+        cur_values = current[column]
+        exact_match = np.allclose(ref_values, cur_values, rtol=1e-10, atol=1e-12)
+        ratio = cur_values / ref_values.replace(0, float("nan"))
+        median_ratio = ratio.dropna().median()
+        print(
+            f"  {column}: max_abs_diff={(ref_values - cur_values).abs().max():.6g}, "
+            f"reference_mean={ref_values.mean():.6g}, current_mean={cur_values.mean():.6g}, "
+            f"exact_match={exact_match}, median_current/reference={median_ratio:.6g}"
+        )
     print(f"[drift_report] saved report to {out_path}")
 
 
