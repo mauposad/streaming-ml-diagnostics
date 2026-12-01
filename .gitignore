@@ -1,7 +1,9 @@
 # local / generated files only (raw data in data/challenges and data/sample stays tracked)
 .env
 venv/
+.venv/
 __pycache__/
+*.py[cod]
 .DS_Store
 .Rhistory
 data/processed/
