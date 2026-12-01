@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from repair_b3_features import repair
 
@@ -19,3 +20,12 @@ def test_repair_only_corrects_confirmed_spread_scale(tmp_path):
 
     repair(str(ref_path), str(cur_path), str(out_path))
     assert np.allclose(pd.read_csv(out_path), reference)
+
+    for input_path in (ref_path, cur_path):
+        with pytest.raises(SystemExit, match="overwrite an input"):
+            repair(str(ref_path), str(cur_path), str(input_path))
+
+    reference.loc[0, "spread_normalized"] = 0
+    reference.to_csv(ref_path, index=False)
+    with pytest.raises(SystemExit, match="reference is zero"):
+        repair(str(ref_path), str(cur_path), str(out_path))

@@ -64,8 +64,14 @@ def main(reference_path: str, current_path: str, out_path: str) -> None:
     print(f"[drift_report] current={current_path}")
     print("[drift_report] feature comparison:")
     for column in FEATURE_COLUMNS:
-        ref_values = reference[column]
-        cur_values = current[column]
+        ref_values = reference[column].reset_index(drop=True)
+        cur_values = current[column].reset_index(drop=True)
+        if len(ref_values) != len(cur_values):
+            print(
+                f"  {column}: reference_mean={ref_values.mean():.6g}, "
+                f"current_mean={cur_values.mean():.6g}, row counts differ"
+            )
+            continue
         exact_match = np.allclose(ref_values, cur_values, rtol=1e-10, atol=1e-12)
         ratio = cur_values / ref_values.replace(0, float("nan"))
         median_ratio = ratio.dropna().median()

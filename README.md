@@ -74,8 +74,8 @@ python features/featurizer.py --max_messages 400
 # 4. Train the baseline + logistic regression model (logs to MLflow)
 python models/train_baseline.py
 
-# 5. Rebuild the scorer now that a model artifact exists, and restart it
-docker compose -f docker/compose.yaml up -d --build scorer
+# 5. Restart the scorer so it loads the newly trained model from the mounted directory
+docker compose -f docker/compose.yaml restart scorer
 
 # 6. Generate the B3 reference/current drift/quality report
 python monitoring/drift_report.py --reference data/challenges/b3_reference_features.csv --current data/challenges/b3_current_features.csv
@@ -83,7 +83,7 @@ python monitoring/drift_report.py --reference data/challenges/b3_reference_featu
 
 ## Smoke test
 
-Run this sequence after `docker compose up` to confirm the stack is
+Run this sequence after the quickstart to confirm the stack is
 actually working: five checks, one command block, no custom test script.
 Each command's expected output is noted as a comment.
 
@@ -155,7 +155,7 @@ explicit reference/current datasets.
 |---|---|---|
 | Kafka | `localhost:9092` | KRaft mode, no Zookeeper |
 | MLflow | http://localhost:5001 | SQLite backend |
-| Scorer | http://localhost:8000 | `GET /health`, `POST /score` |
+| Scorer | http://localhost:8000 | `GET /health`, `GET /ready`, `POST /score` |
 
 ## Repository layout
 

@@ -161,6 +161,10 @@ def run_featurizer(broker, topic_in, topic_out, max_messages=None,
         while True:
             msg = consumer.poll(1.0)
             if msg is None:
+                # Persist the final partial batch when a replay drains.
+                if buffer:
+                    flush(buffer)
+                    buffer = []
                 continue
             if msg.error() is not None:
                 print(f"[featurizer] consumer error: {msg.error()}")
