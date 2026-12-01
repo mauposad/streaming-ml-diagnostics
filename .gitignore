@@ -1,0 +1,10 @@
+# local / generated files only (raw data in data/challenges and data/sample stays tracked)
+.env
+venv/
+__pycache__/
+.DS_Store
+.Rhistory
+data/processed/
+data/b1_seed/
+models/artifacts/
+reports/drift_report.html
