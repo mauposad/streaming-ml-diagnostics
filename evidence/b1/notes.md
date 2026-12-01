@@ -83,3 +83,34 @@ Instructor feedback on checkpoint: "For B1, test whether write time grows alongs
 - Seed is synthetic (repeated reference rows), one machine (Apple Silicon Mac); single trial per condition.
 - Poll is still one message at a time; not the bottleneck at this rate, but would matter at higher rates.
 - Horizontal scaling not attempted: single BTC-USD stream with stateful features (previous midprice, 60s window).
+
+---
+# Final verification on merged main (2026-12-01)
+
+Re-ran both trials on a fresh archive of merged `main` (`bdaf6e2`) to confirm the B1 fix after the
+partial-batch flush fix. Same procedure as Phase 2: `scripts/run_b1_trial.sh`, 400k-row seed,
+`--rate 500`, 2 s lag sampling. Only difference: `--write_mode rewrite` vs `append`.
+
+Machine: Linux (WSL2, 16 vCPU), Docker Engine. Different machine from Phase 2, so absolute times are
+not comparable to the Mac numbers above; compare rewrite vs append within this section only.
+
+| | final_rewrite (original) | final_append (fix) |
+|---|---|---|
+| replay wall time | 34.1 s | 33.8 s |
+| flushes | 523 | 523 |
+| median write per flush | 239.9 ms | 2.2 ms |
+| p95 write per flush | 372.2 ms | 3.6 ms |
+| max write per flush | 1,401 ms | 24.0 ms |
+| total write time | 135.9 s | 1.3 s |
+| peak sampled LAG | 11,967 | 2,252 |
+| LAG = 0 after replay finished | ~108 s | ~6 s |
+| final total_rows / LOG-END / final LAG | 413,060 / 15,640 / 0 | 413,060 / 15,640 / 0 |
+
+Correctness checks (both modes): all 13,060 fresh feature rows persisted, including the final partial
+batch (13,060 is not a multiple of 25), and frame-equal to an independent append-mode reference run.
+Rewrite mode also kept the first 400,000 rows identical to the seed; append mode left the seed file
+byte-identical and wrote the new rows to `features_parts/`.
+
+- Raw: lag_final_*.csv, batches_final_*.csv, featurizer_final_*.log, replay_final_*.log
+- The featurizer logs stop printing at 12,675 rows because stdout was cut off when the trial stopped
+  the process; the timing CSVs and the parquet output record all 13,060 rows.
