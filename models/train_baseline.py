@@ -10,6 +10,7 @@ Both get logged to MLflow (params + PR-AUC + artifact).
 import argparse
 import os
 import pickle
+import sys
 
 import mlflow
 import mlflow.sklearn
@@ -18,6 +19,9 @@ import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score
 from sklearn.preprocessing import StandardScaler
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from features.feature_store import load_features_from  # noqa: E402  [B1] reads either write layout
 
 FEATURE_COLUMNS = ["midprice_returns", "spread_normalized", "order_book_imbalance", "trade_intensity"]
 ARTIFACTS_DIR = "models/artifacts"
@@ -37,9 +41,16 @@ def time_split(df, train=0.6, val=0.2):
     return df.iloc[:i], df.iloc[i:j], df.iloc[j:]
 
 
+def load_training_data(features_path):
+    """[B1] Directory -> base file + part files (either featurizer write mode);
+    single .parquet file -> that file only (original behavior)."""
+    return load_features_from(features_path).dropna(subset=FEATURE_COLUMNS)
+
+
 def main(features_path, tracking_uri, experiment_name):
     os.makedirs(ARTIFACTS_DIR, exist_ok=True)
-    df = pd.read_parquet(features_path).dropna(subset=FEATURE_COLUMNS)
+    df = load_training_data(features_path)
+    print(f"[train] loaded {len(df)} feature rows from {features_path}")
     df["label"], tau = label_spikes(df)
     df = df.dropna(subset=["label"])
 
@@ -81,7 +92,9 @@ def main(features_path, tracking_uri, experiment_name):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--features", default="data/processed/features.parquet")
+    # [B1] default is the processed-data directory so rows written in append mode
+    # (data/processed/features_parts/) are included; a single .parquet path still works.
+    parser.add_argument("--features", default="data/processed")
     parser.add_argument("--tracking_uri", default=os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5001"))
     parser.add_argument("--experiment", default="volatility_spike_detection")
     args = parser.parse_args()

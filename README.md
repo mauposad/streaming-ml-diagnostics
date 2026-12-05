@@ -149,6 +149,10 @@ The controlled files used by Challenges B1-B3 are documented in
 workload rather than `--loop`, B2 uses a one-fault Compose override, and B3 uses
 explicit reference/current datasets.
 
+Team write-ups with reproduction steps and evidence maps: `B1_README.md`
+(Falling Behind), `B2_README.md` (Green but Broken), `reports/b3_drift_findings.md`
+(Healthy but Wrong?).
+
 ## Services
 
 | Service | URL | Notes |

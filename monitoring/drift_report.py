@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from evidently import Report
 from evidently.presets import DataDriftPreset, DataSummaryPreset
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from features.feature_store import load_features_from  # noqa: E402  [B1]
 
 FEATURE_COLUMNS = [
     "midprice_returns",
@@ -27,12 +31,15 @@ FEATURE_COLUMNS = [
 
 def load_table(path: str) -> pd.DataFrame:
     p = Path(path)
+    if p.is_dir():
+        # [B1] a processed-data directory: base features.parquet + features_parts/
+        return load_features_from(str(p))
     suffix = p.suffix.lower()
     if suffix == ".csv":
         return pd.read_csv(p)
     if suffix in (".parquet", ".pq"):
         return pd.read_parquet(p)
-    raise SystemExit(f"Unsupported dataset format for {path!r}; use CSV or Parquet")
+    raise SystemExit(f"Unsupported dataset format for {path!r}; use CSV, Parquet or a processed-data directory")
 
 
 def prepare(df: pd.DataFrame, label: str) -> pd.DataFrame:
