@@ -1,4 +1,4 @@
-"""Repair the confirmed B3 spread-scaling defect in a feature table."""
+"""Create a divide-by-four copy of the B3 current batch for a diagnostic comparison."""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +19,7 @@ NON_SPREAD_COLUMNS = [c for c in FEATURE_COLUMNS if c != "spread_normalized"]
 def repair(reference_path: str, current_path: str, output_path: str) -> None:
     output = Path(output_path)
     if output.exists() and any(output.samefile(path) for path in (reference_path, current_path)):
-        raise SystemExit("Refusing repair: output would overwrite an input dataset")
+        raise SystemExit("Diagnostic output would overwrite an input dataset")
     reference = pd.read_csv(reference_path)
     current = pd.read_csv(current_path)
     if len(reference) != len(current):
@@ -29,27 +29,27 @@ def repair(reference_path: str, current_path: str, output_path: str) -> None:
         raise SystemExit(f"Missing required feature columns: {missing}")
     for column in NON_SPREAD_COLUMNS:
         if not np.allclose(reference[column], current[column], rtol=0, atol=0):
-            raise SystemExit(f"Refusing repair: {column} does not match reference")
+            raise SystemExit(f"{column} does not match reference")
 
     ref_spread = reference["spread_normalized"].to_numpy()
     cur_spread = current["spread_normalized"].to_numpy()
     nonzero = ref_spread != 0
     if np.any(cur_spread[~nonzero] != 0):
-        raise SystemExit("Refusing repair: current spread is nonzero where reference is zero")
+        raise SystemExit("Current spread is nonzero where reference is zero")
     ratios = cur_spread[nonzero] / ref_spread[nonzero]
     if not nonzero.any() or not np.allclose(ratios, 4.0, rtol=0, atol=1e-11):
-        raise SystemExit("Refusing repair: current spread is not exactly 4x reference")
+        raise SystemExit("Current spread does not match 4x reference within tolerance")
 
-    repaired = current.copy()
-    repaired["spread_normalized"] = repaired["spread_normalized"] / 4.0
+    trial = current.copy()
+    trial["spread_normalized"] = trial["spread_normalized"] / 4.0
     output.parent.mkdir(parents=True, exist_ok=True)
-    repaired.to_csv(output, index=False)
-    print(f"[repair_b3] repaired spread_normalized in {len(repaired)} rows")
-    print(f"[repair_b3] wrote {output}")
+    trial.to_csv(output, index=False)
+    print(f"[b3] divided spread_normalized by four in {len(trial)} diagnostic rows")
+    print(f"[b3] wrote {output}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Repair the confirmed B3 spread scaling defect")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", required=True)
     parser.add_argument("--current", required=True)
     parser.add_argument("--output", required=True)
