@@ -1,5 +1,15 @@
 # B3 Model Drift Findings
 
+## Supporting evidence
+
+| Artifact | What to check |
+|---|---|
+| [Reference input · b3_reference_features.csv](../data/challenges/b3_reference_features.csv) | Baseline features for the 653 timestamps used in the score comparison. |
+| [Current input · b3_current_features.csv](../data/challenges/b3_current_features.csv) | As-supplied features scored at the same timestamps. |
+| [Monitoring output · drift_report.html](drift_report.html) | Feature distributions for those two inputs, including the shift in `spread_normalized`. |
+
+The [decision comparison](#3-diagnostic-experiment-and-decision-impact) gives the threshold and crossing counts. The [reproduction steps](#5-reproduce-the-checks) show how to calculate them from the two inputs.
+
 ## 1. Diagnosis
 
 Across 653 timestamp-matched rows, each current `spread_normalized` value is four times its reference value within floating-point tolerance. The other three model inputs match row for row. With the same model and a threshold of 0.5, the spread difference changes 11 decisions. Whether the current export used the intended spread definition remains open.
@@ -11,8 +21,6 @@ Across 653 timestamp-matched rows, each current `spread_normalized` value is fou
 | `trade_intensity` | Identical |
 | `spread_normalized` | Mean rises from `1.03638e-06` to `4.14551e-06`. Median current/reference ratio is 4. |
 
-The [drift report](drift_report.html) compares the two supplied CSVs as received.
-
 ## 2. Source calculation and units
 
 The starter featurizer computes `midprice = (best_ask + best_bid) / 2` and `spread_normalized = (best_ask - best_bid) / midprice`. Bid, ask, and midprice use the same price unit, so the result is a dimensionless fraction of midprice. The training code takes this feature from the feature table and fits a scaler. The scorer applies the saved scaler to the submitted value. Neither step converts quote units. [Featurizer](../features/featurizer.py) · [Training](../models/train_baseline.py) · [Scorer](../scoring/score_service.py)
@@ -23,7 +31,9 @@ The raw sample and both CSVs first appear together in commit `e4ec31d`. The star
 
 ## 3. Diagnostic experiment and decision impact
 
-We held the model, scaler, and other three inputs fixed and divided only the current spread by four in a working copy. This tests how much of the score difference the observed scale factor explains.
+For each timestamp, we scored the reference row and the as-supplied current row with the same model and scaler. The reference decision is the comparator. A score **at or above 0.5** counts as a predicted volatility spike. A score below 0.5 counts as a negative decision. We counted a timestamp once if those two decisions differed.
+
+For the diagnostic experiment, we divided only the current spread by four in a working copy and scored the same rows again.
 
 | Input | Mean score | Rows scoring at or above 0.5 |
 |---|---:|---:|
@@ -99,6 +109,7 @@ for name, scores in zip(("reference", "current", "trial"), (ref_scores, cur_scor
     print(name, len(scores), scores.mean(), (scores >= 0.5).sum())
 print("downward crossings", ((ref_scores >= 0.5) & (cur_scores < 0.5)).sum())
 print("upward crossings", ((ref_scores < 0.5) & (cur_scores >= 0.5)).sum())
+print("changed reference/current decisions", ((ref_scores >= 0.5) != (cur_scores >= 0.5)).sum())
 print("largest reference/trial difference", np.abs(ref_scores - trial_scores).max())
 ```
 
