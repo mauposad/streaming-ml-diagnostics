@@ -7,6 +7,48 @@ No live Coinbase connection is required. `data/sample/sample_ticks.jsonl`
 is a recorded 782-message slice of BTC-USD ticker data; `scripts/replay.py`
 publishes it into Kafka to stand in for the live feed.
 
+## Final submission guide
+
+This project extends the supplied starter kit to investigate B1 backlog,
+B2 false health signals, and B3 input drift. Start with the
+[final technical memo](https://docs.google.com/document/d/1n9Fx52mPnUd5HJ2pa9z4aQZ7huqzCYrgVIBcjcQFL1M/edit?tab=t.8p6wcp6cj8c6)
+for the combined conclusions, deployment recommendations, and two consequential
+AI-assistance examples with human verification (Section 5).
+
+### Results, reproduction, and saved evidence
+
+| Challenge | Findings and operating recommendation | Reproduction and evidence |
+|---|---|---|
+| B1: Falling Behind | [B1 operating recommendation](reports/b1_operating_recommendation.md) | [Final runbook](https://github.com/mauposad/streaming-ml-diagnostics/blob/cebdc2005a0a2e3de395c4c1418669dfe7bb054b/B1_README.md), [timing/lag summary](https://github.com/mauposad/streaming-ml-diagnostics/blob/cebdc2005a0a2e3de395c4c1418669dfe7bb054b/evidence/b1/summary_b1.md), and [saved reader/compaction check](https://github.com/mauposad/streaming-ml-diagnostics/blob/cebdc2005a0a2e3de395c4c1418669dfe7bb054b/evidence/b1/layout_check.txt). |
+| B2: Green but Broken | [B2 operating recommendation](reports/b2_operating_recommendation.md) | [Fault/repair/readiness runbook](B2_README.md) and [archived baseline, fault, and recovery records](evidence/b2/). |
+| B3: Healthy but Wrong? | [Teammate's final findings and conditional recommendation](https://github.com/mauposad/streaming-ml-diagnostics/blob/c33cd1ec96b89a875d95ecbf492b11ce6fb0de2b/reports/b3_drift_findings.md) | The findings link the explicit reference/current inputs, [monitoring output](https://github.com/mauposad/streaming-ml-diagnostics/blob/c33cd1ec96b89a875d95ecbf492b11ce6fb0de2b/reports/drift_report.html), threshold comparison, and reproduction steps. |
+
+### Versions and starter boundary
+
+Use the version linked for each experiment; a single checkout should not be
+assumed to contain all final changes.
+
+| Component | Reproducible source |
+|---|---|
+| Unmodified starter | [`e4ec31d`](https://github.com/mauposad/streaming-ml-diagnostics/tree/e4ec31d206908a2c69db55dab9cc34d5fc80335e). |
+| B1 final implementation and measurements | `b1-final`, commit [`cebdc200`](https://github.com/mauposad/streaming-ml-diagnostics/tree/cebdc2005a0a2e3de395c4c1418669dfe7bb054b). Includes the directory reader, layout checks, and compaction script. |
+| B2 implementation and archived experiments | Included in `main`; experiment source pinned at [`fa2c214`](https://github.com/mauposad/streaming-ml-diagnostics/tree/fa2c2143246bb86374a0a17e5703934d134f8e8c). The two B1/B2 operating reports are also available in `main`. |
+| B3 final findings and diagnostic experiment | `b3/conditional-drift-findings`, commit [`c33cd1e`](https://github.com/mauposad/streaming-ml-diagnostics/tree/c33cd1ec96b89a875d95ecbf492b11ce6fb0de2b). |
+
+For an exact rerun, use a separate checkout of the corresponding commit, follow
+its setup/runbook, and retain the original model artifact where score comparisons
+require it. Compare that revision against the starter commit to identify team
+changes. The setup below establishes the baseline; the challenge runbooks define
+the controlled experiments and expected outputs. B1's trial runner resets Kafka
+volumes and processed data, so use an isolated test environment and new run labels
+to preserve archived evidence.
+
+B1 compaction is implemented; automatic scheduling remains proposed, and
+compaction requires coordinated access. B2 readiness detection is implemented;
+traffic withholding and resumption are recommended operator procedures, not an
+automatic traffic gate. B3's final interpretation is maintained in the linked
+teammate-authored report.
+
 ## Prerequisites
 
 - **Python 3.11 or 3.12.** Newer Pythons (3.13/3.14) don't have prebuilt
@@ -150,6 +192,9 @@ workload rather than `--loop`, B2 uses a one-fault Compose override, and B3 uses
 explicit reference/current datasets.
 
 For B3, the input CSVs, monitoring output, and rule for counting changed decisions are linked in the [B3 supporting evidence](reports/b3_drift_findings.md#supporting-evidence).
+Team write-ups with reproduction steps and evidence maps: `B1_README.md`
+(Falling Behind), `B2_README.md` (Green but Broken), `reports/b3_drift_findings.md`
+(Healthy but Wrong?).
 
 ## Services
 

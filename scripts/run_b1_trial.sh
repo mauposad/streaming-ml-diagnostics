@@ -7,12 +7,13 @@
 # Usage:  bash scripts/run_b1_trial.sh <label> <write_mode> <seed_parquet> [rate] [sample_s]
 #   e.g.  bash scripts/run_b1_trial.sh before_seed800k rewrite data/b1_seed/features_seed_800000.parquet 500 2
 #         bash scripts/run_b1_trial.sh after_seed800k  append  data/b1_seed/features_seed_800000.parquet 500 2
+#         bash scripts/run_b1_trial.sh baseline_empty  rewrite none 500 2      # empty starting file (pilot condition)
 # Outputs (evidence/b1/): lag_<label>.csv, batches_<label>.csv, featurizer_<label>.log, replay_<label>.log
 set -u
 LABEL=$1; MODE=$2; SEED=$3; RATE=${4:-500}; INT=${5:-2}
 DC="docker compose -f docker/compose.yaml"
 EV=evidence/b1; mkdir -p "$EV"
-[ -f "$SEED" ] || { echo "seed file $SEED not found"; exit 1; }
+[ "$SEED" = "none" ] || [ -f "$SEED" ] || { echo "seed file $SEED not found (use 'none' for an empty start)"; exit 1; }
 
 echo "[trial] $LABEL: mode=$MODE seed=$SEED rate=$RATE"
 $DC down -v >/dev/null 2>&1
@@ -21,7 +22,7 @@ echo -n "[trial] waiting for broker healthy"
 until [ "$(docker inspect -f '{{.State.Health.Status}}' broker 2>/dev/null)" = "healthy" ]; do echo -n "."; sleep 2; done; echo
 
 rm -rf data/processed && mkdir -p data/processed
-cp "$SEED" data/processed/features.parquet
+[ "$SEED" = "none" ] || cp "$SEED" data/processed/features.parquet
 
 bash scripts/sample_lag.sh "$EV/lag_${LABEL}.csv" "$INT" > /dev/null 2>&1 &
 SAMPLER=$!

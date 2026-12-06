@@ -114,3 +114,30 @@ byte-identical and wrote the new rows to `features_parts/`.
 - Raw: lag_final_*.csv, batches_final_*.csv, featurizer_final_*.log, replay_final_*.log
 - The featurizer logs stop printing at 12,675 rows because stdout was cut off when the trial stopped
   the process; the timing CSVs and the parquet output record all 13,060 rows.
+
+---
+# Corrections and additions after presentation feedback (2026-12-05)
+
+## Budget: raw messages vs feature rows (correction)
+- Earlier notes used a 62 ms budget per 25-row flush (25 / 400 msg/s). That mixed units: Kafka offsets and the
+  ~400/s arrival count RAW messages; flushes count FEATURE ROWS. The workload is 15,640 raw -> 13,060 rows
+  (1 row ≈ 1.198 raw), so 25 rows arrive every ≈30 raw messages.
+- Corrected budget ≈ 75 ms at ~400 raw/s (Mac) and ≈ 65 ms at ~460 raw/s (WSL2).
+- Corrected benchmark crossing ≈ 310k rows (was "~260k").
+- Corrected prediction (Mac, benchmark only): 96.5 ms rewrite + 0.4 ms other -> ≈309 raw/s capacity vs 399 arriving
+  -> ≈ +91 raw/s LAG trend; observed +99 raw/s. (The earlier "+100 predicted" used the mixed units.)
+- Conclusions unchanged: the 400k seed is well above the threshold; append-only removes the growth.
+- figs/b1_write_time_vs_file_size.png regenerated with the corrected budget line.
+
+## Reproducibility
+- All numbers recomputed from evidence by scripts/analyze_b1.py -> summary_b1.md (windows and units defined there
+  and in B1_README.md). New figure: figs/b1_lag_before_after_both_machines.png (Mac and WSL2 side by side).
+- scripts/run_b1_trial.sh accepts seed "none" so the empty-start baseline uses the same script.
+
+## Readers and compaction (added)
+- features/feature_store.py: one reader for both layouts; train_baseline.py (default --features data/processed)
+  and drift_report.py (directory input) use it.
+- scripts/compact_features.py: compaction implemented (snapshot parts -> write+verify -> atomic replace -> archive parts);
+  scheduling is proposed, not automated.
+- tests/test_b1_feature_store.py: rewrite vs append frame-equal (incl. partial batch), training/monitoring readers,
+  identical model coefficients, compaction. scripts/verify_b1_layout.py -> layout_check.txt on real append output.
