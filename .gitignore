@@ -36,11 +36,8 @@ ENV/
 # Generated datasets and model outputs
 data/processed/
 data/b1_seed/
-models/artifacts/
 mlruns/
 mlartifacts/
-*.pkl
-*.pickle
 *.joblib
 *.parquet
 *.pq
