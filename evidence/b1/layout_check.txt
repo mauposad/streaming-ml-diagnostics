@@ -1,0 +1,7 @@
+# B1 append-layout check on real data (2026-12-05 14:13)
+source: data/processed
+base rows 400,000 + 522 part files (13,050 rows) -> loaded 413,050 rows
+training loader rows 413,050; monitoring loader rows 413,050: identical
+logistic regression fitted on 247,830 training rows (as in train_baseline.main)
+compaction: 522 parts -> 1 file of 413,050 rows; values identical; parts left in features_parts/: 0
+RESULT: PASS

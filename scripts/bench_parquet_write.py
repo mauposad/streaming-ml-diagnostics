@@ -27,9 +27,16 @@ if __name__ == "__main__":
     ap.add_argument("--sizes", default="13000,100000,200000,400000,800000,1200000")
     ap.add_argument("--repeats", type=int, default=5)
     ap.add_argument("--out", default="evidence/b1/bench_parquet_write.csv")
+    ap.add_argument("--arrival_raw", type=float, default=400,
+                    help="Arrival rate in RAW messages/s (≈400 for --rate 500 on our Macs)")
     a = ap.parse_args()
     new = pd.read_csv("data/challenges/b3_reference_features.csv").iloc[:25]
-    budget_ms = 25 / 400 * 1000  # time available per 25-row batch at ~400 msg/s arrival
+    # Time available per 25-row flush. Kafka arrival is counted in RAW messages, and the
+    # B1 workload yields 13,060 feature rows from 15,640 raw messages, so 25 rows arrive
+    # every 25 × 1.198 ≈ 30 raw messages: ≈75 ms at 400 raw/s.
+    # (Corrected 2026-12-05; the first version used 25 / 400 = 62 ms.)
+    raw_per_row = 15640 / 13060
+    budget_ms = 25 * raw_per_row / a.arrival_raw * 1000
     rows_out = []
     tmp = tempfile.mkdtemp()
     for n in [int(x) for x in a.sizes.split(",")]:
@@ -49,7 +56,7 @@ if __name__ == "__main__":
                  append_ms=round(statistics.median(ap_), 2))
         rows_out.append(r)
         print(f"rows={n:>9,}  size={r['file_kb']:>6} KB  rewrite={r['rewrite_ms']:>7.1f} ms  "
-              f"append-only={r['append_ms']:>5.1f} ms  (budget per batch at 400/s ≈ {budget_ms:.0f} ms)")
+              f"append-only={r['append_ms']:>5.1f} ms  (budget per 25-row flush at {a.arrival_raw:.0f} raw/s ≈ {budget_ms:.0f} ms)")
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     pd.DataFrame(rows_out).to_csv(a.out, index=False)
     print(f"[bench] saved {a.out}")
