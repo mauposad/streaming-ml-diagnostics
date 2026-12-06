@@ -5,7 +5,7 @@ import pytest
 from repair_b3_features import repair
 
 
-def test_repair_only_corrects_confirmed_spread_scale(tmp_path):
+def test_diagnostic_copy_divides_fourfold_spread(tmp_path):
     reference = pd.DataFrame({
         "midprice_returns": [0.0, 0.1],
         "spread_normalized": [0.5, 0.25],
