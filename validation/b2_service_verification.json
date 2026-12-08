@@ -1,0 +1,77 @@
+{
+  "method": "Flask test client; no Docker or network service started",
+  "normal": {
+    "health": {
+      "status": 200,
+      "json": {
+        "model_loaded": true,
+        "status": "ok"
+      }
+    },
+    "ready": {
+      "status": 200,
+      "json": {
+        "model_loaded": true,
+        "scaler_loaded": true,
+        "status": "ready"
+      }
+    },
+    "score": {
+      "status": 200,
+      "json": {
+        "score": 1.5733827747148151e-18,
+        "spike": false
+      }
+    }
+  },
+  "missing_model": {
+    "health": {
+      "status": 200,
+      "json": {
+        "model_loaded": false,
+        "status": "ok"
+      }
+    },
+    "ready": {
+      "status": 503,
+      "json": {
+        "model_loaded": false,
+        "scaler_loaded": false,
+        "status": "not_ready"
+      }
+    },
+    "score": {
+      "status": 503,
+      "json": {
+        "error": "model not loaded"
+      }
+    }
+  },
+  "recovered": {
+    "health": {
+      "status": 200,
+      "json": {
+        "model_loaded": true,
+        "status": "ok"
+      }
+    },
+    "ready": {
+      "status": 200,
+      "json": {
+        "model_loaded": true,
+        "scaler_loaded": true,
+        "status": "ready"
+      }
+    },
+    "score": {
+      "status": 200,
+      "json": {
+        "score": 1.5733827747148151e-18,
+        "spike": false
+      }
+    }
+  },
+  "normal_recovery_match": true,
+  "historical_canary_score": 6.514147292084253e-09,
+  "uploaded_model_matches_historical_canary": false
+}

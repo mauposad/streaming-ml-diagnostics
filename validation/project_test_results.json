@@ -1,0 +1,10 @@
+{
+  "command": "python -m pytest -q tests/test_b1_feature_store.py monitoring/test_repair_b3_features.py -p no:cacheprovider",
+  "working_directory": "project",
+  "passed": 4,
+  "failed": 0,
+  "warnings": 11,
+  "duration_seconds": 3.19,
+  "scope": "B1 layout equality, training/monitoring readers, compaction, and B3 diagnostic copy",
+  "docker_workloads_rerun": false
+}

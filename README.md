@@ -23,10 +23,40 @@ AI-assistance examples with human verification (Section 5).
 | B2: Green but Broken | [B2 operating recommendation](reports/b2_operating_recommendation.md) | [Fault/repair/readiness runbook](B2_README.md) and [archived baseline, fault, and recovery records](evidence/b2/). |
 | B3: Healthy but Wrong? | [Teammate's final findings and conditional recommendation](https://github.com/mauposad/streaming-ml-diagnostics/blob/c33cd1ec96b89a875d95ecbf492b11ce6fb0de2b/reports/b3_drift_findings.md) | The findings link the explicit reference/current inputs, [monitoring output](https://github.com/mauposad/streaming-ml-diagnostics/blob/c33cd1ec96b89a875d95ecbf492b11ce6fb0de2b/reports/drift_report.html), threshold comparison, and reproduction steps. |
 
+### Supplemental submission verification
+
+The final submission ZIP includes a `validation/` folder alongside `project/`.
+The same supplemental records are also available in this repository's
+[validation folder](validation/), including the [B3 verification script](validation/verify_b3_artifact.py),
+[B2 service-check results](validation/b2_service_verification.json), and
+[653-row B3 paired scores](validation/b3_paired_scores.csv).
+These checks were recorded during packaging on December 6, 2026; they supplement
+the original experiments in `evidence/` and do not represent new Docker trials.
+See the [validation guide](validation/README.md) for file descriptions and scope.
+
+From the repository root, use a separate Python 3.12 environment:
+
+```bash
+python3.12 -m venv .venv-validation
+source .venv-validation/bin/activate
+python -m pip install -r validation/requirements-verified.txt
+python validation/verify_b3_artifact.py --out /tmp/trackb-validation
+```
+
+The B2 check runs with `python validation/verify_b2_service.py`. It writes
+`validation/b2_service_verification.json`; preserve the saved record or use a
+disposable checkout before rerunning it. The validation scripts support both
+the repository layout and the ZIP's `project/` layout. This sync only adds
+supplemental files and documentation; the submitted ZIP remains unchanged.
+Preserve `models/artifacts/model.pkl` before running the Quickstart training
+step, which replaces the model required for the saved B3 comparison.
+
 ### Versions and starter boundary
 
-Use the version linked for each experiment; a single checkout should not be
-assumed to contain all final changes.
+The submitted ZIP's `project/` snapshot is integrated main commit
+`cfeb7555fa5fbca5db12a5f09eb99f88b2261587`, including B1/B2/B3 and the supplied
+model. The links below identify the historical source for each experiment;
+`validation/` records the supplemental checks against that integrated snapshot.
 
 | Component | Reproducible source |
 |---|---|

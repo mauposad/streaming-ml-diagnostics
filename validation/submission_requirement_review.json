@@ -1,0 +1,73 @@
+{
+  "review_basis": [
+    "Track B assignment, pages 1-5",
+    "Canvas Final Team Reports instruction requiring ZIP",
+    "Professor presentation feedback dated December 3, 2026"
+  ],
+  "requirements": {
+    "canvas_zip_contains_final_report_and_project": true,
+    "memo_body_six_pages": true,
+    "b1_workload_seed_rate_offset_windows_units_and_storage_checks_present": true,
+    "b1_compaction_implementation_and_operational_limits_distinguished": true,
+    "b2_original_fault_repair_repeated_fault_and_recovery_evidence_present": true,
+    "b2_operator_pause_resume_and_startup_tradeoff_present": true,
+    "b3_conditional_conclusions_reference_current_threshold_and_original_model_present": true,
+    "b3_model_reproduces_all_reported_historical_checks": true,
+    "ai_supervision_two_consequential_decisions_and_verification_present": true,
+    "final_source_version_and_model_provenance_identified": true,
+    "all_99_project_source_blobs_preserved": true,
+    "memo_appendix_references_updated_without_changing_body": true
+  },
+  "b1_raw_csv_spot_checks": [
+    {
+      "trial": "before_seed400k",
+      "peak_raw_lag": 4747,
+      "write_median_ms_excluding_first": 94.72,
+      "window_seconds": [
+        7.0,
+        43.0
+      ],
+      "window_samples": 12,
+      "flushes": 522
+    },
+    {
+      "trial": "after_seed400k",
+      "peak_raw_lag": 1637,
+      "write_median_ms_excluding_first": 3.16,
+      "window_seconds": [
+        13.0,
+        42.0
+      ],
+      "window_samples": 10,
+      "flushes": 522
+    },
+    {
+      "trial": "final_rewrite",
+      "peak_raw_lag": 11967,
+      "write_median_ms_excluding_first": 239.85000000000002,
+      "window_seconds": [
+        9.0,
+        37.0
+      ],
+      "window_samples": 7,
+      "flushes": 523
+    },
+    {
+      "trial": "final_append",
+      "peak_raw_lag": 2252,
+      "write_median_ms_excluding_first": 2.21,
+      "window_seconds": [
+        9.0,
+        31.0
+      ],
+      "window_samples": 6,
+      "flushes": 523
+    }
+  ],
+  "scope_limits": [
+    "Docker benchmarks and Docker health timing were not rerun during this review.",
+    "B2 historical probability is preserved in archived logs; the packaged B3 model produces a different canary scalar, explicitly disclosed.",
+    "Distribution change and 11 changed decisions do not establish predictive accuracy loss."
+  ],
+  "presentation_q_and_a": "Previously completed; outside this ZIP-only audit."
+}
